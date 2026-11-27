@@ -136,10 +136,12 @@ export default function App() {
           customLogo={state.customLogo}
           selectedYear={state.selectedYear}
           autoDrawSpeed={state.autoDrawSpeed}
+          drawAnimationSpeed={state.drawAnimationSpeed}
           onLogoUpload={actions.handleLogoUpload}
           onRemoveLogo={actions.removeLogo}
           onYearChange={actions.setSelectedYear}
           onAutoDrawSpeedChange={actions.setAutoDrawSpeed}
+          onDrawAnimationSpeedChange={actions.setDrawAnimationSpeed}
           prizeDrawSound={state.prizeDrawSound}
           onPrizeDrawSoundChange={actions.setPrizeDrawSound}
           winSound={state.winSound}

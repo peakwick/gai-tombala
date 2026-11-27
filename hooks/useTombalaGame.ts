@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useCallback, ChangeEvent } from 'react';
 import { useSoundManager, DrawSoundName, WinSoundName } from './useSoundManager';
 import {
     WinType,
+    DrawAnimationSpeed,
     DrawNumberEntry,
     PrizeCardEntry,
     WinRecord,
@@ -43,10 +44,19 @@ const defaultSettings = {
     soundEnabled: true,
     customLogo: null,
     selectedYear: new Date().getFullYear() + 1,
-    autoDrawSpeed: 7000,
+    autoDrawSpeed: 5000,
+    drawAnimationSpeed: 'normal' as DrawAnimationSpeed,
     numberDrawSound: 'draw_retro',
     prizeDrawSound: 'draw_retro',
     winSound: 'win_musical',
+};
+
+const normalizeAutoDrawSpeed = (speed: number): number => {
+    if (speed === 10000) return 8000;
+    if (speed === 7000) return 5000;
+    if (speed === 4000) return 2000;
+    if (speed === 8000 || speed === 5000 || speed === 2000) return speed;
+    return 5000;
 };
 
 
@@ -56,7 +66,11 @@ export const useTombalaGame = () => {
     const rawInitialGameState = loadFromStorage(GAME_STATE_KEY, defaultGameState);
     const initialGameState = { ...defaultGameState, ...rawInitialGameState };
     const rawInitialSettings = loadFromStorage(SETTINGS_KEY, defaultSettings);
-    const initialSettings = { ...defaultSettings, ...rawInitialSettings };
+    const initialSettings = {
+        ...defaultSettings,
+        ...rawInitialSettings,
+        autoDrawSpeed: normalizeAutoDrawSpeed(rawInitialSettings.autoDrawSpeed),
+    };
 
     // Backfill history arrays if loaded from older saved state
     const hydratedDrawHistory: DrawNumberEntry[] =
@@ -97,6 +111,9 @@ export const useTombalaGame = () => {
     const [customLogo, setCustomLogo] = useState<string | null>(initialSettings.customLogo);
     const [selectedYear, setSelectedYear] = useState<number>(initialSettings.selectedYear);
     const [autoDrawSpeed, setAutoDrawSpeed] = useState<number>(initialSettings.autoDrawSpeed);
+    const [drawAnimationSpeed, setDrawAnimationSpeed] = useState<DrawAnimationSpeed>(
+        (initialSettings.drawAnimationSpeed as DrawAnimationSpeed) || 'normal'
+    );
     const [numberDrawSound, setNumberDrawSound] = useState<DrawSoundName>(initialSettings.numberDrawSound as DrawSoundName);
     const [prizeDrawSound, setPrizeDrawSound] = useState<DrawSoundName>(initialSettings.prizeDrawSound as DrawSoundName);
     const [winSound, setWinSound] = useState<WinSoundName>(initialSettings.winSound as WinSoundName);
@@ -124,7 +141,8 @@ export const useTombalaGame = () => {
 
     const { playSound, playSpinSound } = useSoundManager(soundEnabled);
     const allNumbers = Array.from({ length: 90 }, (_, i) => i + 1);
-    const autoDrawIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const autoDrawTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const hasDrawnInAutoSessionRef = useRef<boolean>(false);
 
     // --- State Persistence Effects ---
     useEffect(() => {
@@ -164,6 +182,7 @@ export const useTombalaGame = () => {
             customLogo,
             selectedYear,
             autoDrawSpeed,
+            drawAnimationSpeed,
             numberDrawSound,
             prizeDrawSound,
             winSound,
@@ -174,6 +193,7 @@ export const useTombalaGame = () => {
         customLogo,
         selectedYear,
         autoDrawSpeed,
+        drawAnimationSpeed,
         numberDrawSound,
         prizeDrawSound,
         winSound,
@@ -224,14 +244,20 @@ export const useTombalaGame = () => {
         setPrizeFlowActive(false);
         setIsAutoDrawEnabled(false);
         setActiveWinType(null);
+        hasDrawnInAutoSessionRef.current = false;
     };
 
     const performDraw = useCallback(() => {
         setIsDrawing(true);
         setIsAnimating(true);
 
-        const animationSteps = 40;
-        const animationIntervalMs = 50;
+        const speedConfig: Record<DrawAnimationSpeed, { steps: number; intervalMs: number; cooldownMs: number }> = {
+            fast: { steps: 16, intervalMs: 50, cooldownMs: 400 },
+            normal: { steps: 40, intervalMs: 50, cooldownMs: 700 },
+            slow: { steps: 70, intervalMs: 50, cooldownMs: 900 },
+        };
+        const { steps: animationSteps, intervalMs: animationIntervalMs, cooldownMs } =
+            speedConfig[drawAnimationSpeed] || speedConfig.normal;
         const animationDurationSec = (animationSteps * animationIntervalMs) / 1000;
 
         playSpinSound(numberDrawSound, animationDurationSec);
@@ -266,10 +292,10 @@ export const useTombalaGame = () => {
                 setTimeout(() => {
                     setIsDrawing(false);
                     setIsAnimating(false);
-                }, 1000);
+                }, cooldownMs);
             }
         }, animationIntervalMs);
-    }, [allNumbers, drawnNumbers, playSound, playSpinSound, numberDrawSound]);
+    }, [allNumbers, drawnNumbers, playSound, playSpinSound, numberDrawSound, drawAnimationSpeed]);
 
     const closePrizeModal = () => {
         setShowPrizeModal(false);
@@ -324,21 +350,31 @@ export const useTombalaGame = () => {
     }, [drawNumber]);
     
     useEffect(() => {
-        if (autoDrawIntervalRef.current) {
-            clearInterval(autoDrawIntervalRef.current);
+        if (autoDrawTimeoutRef.current) {
+            clearTimeout(autoDrawTimeoutRef.current);
+            autoDrawTimeoutRef.current = null;
+        }
+
+        if (!isAutoDrawEnabled) {
+            hasDrawnInAutoSessionRef.current = false;
+            return;
         }
 
         const canAutoDraw = isAutoDrawEnabled && !isDrawing && drawnNumbers.length < 90 && !showPrizeModal && !showFirstDrawModal && !showResetModal && !showSettingsModal && !activeWinType;
 
         if (canAutoDraw) {
-            autoDrawIntervalRef.current = setInterval(() => {
+            const delay = hasDrawnInAutoSessionRef.current ? autoDrawSpeed : 350;
+
+            autoDrawTimeoutRef.current = setTimeout(() => {
+                hasDrawnInAutoSessionRef.current = true;
                 drawNumberRef.current();
-            }, autoDrawSpeed);
+            }, delay);
         }
 
         return () => {
-            if (autoDrawIntervalRef.current) {
-                clearInterval(autoDrawIntervalRef.current);
+            if (autoDrawTimeoutRef.current) {
+                clearTimeout(autoDrawTimeoutRef.current);
+                autoDrawTimeoutRef.current = null;
             }
         };
     }, [isAutoDrawEnabled, isDrawing, drawnNumbers.length, showPrizeModal, showFirstDrawModal, showResetModal, showSettingsModal, activeWinType, autoDrawSpeed]);
@@ -560,6 +596,7 @@ export const useTombalaGame = () => {
             selectedYear,
             isAutoDrawEnabled,
             autoDrawSpeed,
+            drawAnimationSpeed,
             firstCinkoClaimed,
             secondCinkoClaimed,
             tombalaClaimed,
@@ -592,6 +629,7 @@ export const useTombalaGame = () => {
             closePrizeModal,
             toggleAutoDraw,
             setAutoDrawSpeed,
+            setDrawAnimationSpeed,
             claimFirstCinko,
             claimSecondCinko,
             claimTombala,

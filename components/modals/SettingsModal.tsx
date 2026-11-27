@@ -1,5 +1,6 @@
 import React from 'react';
 import { UploadIcon, PrinterIcon, XIcon, SettingsIcon, Volume2Icon, ClockIcon } from '../icons';
+import { DrawAnimationSpeed } from '../../types';
 
 type SettingsModalProps = {
   isOpen: boolean;
@@ -12,6 +13,8 @@ type SettingsModalProps = {
   selectedYear: number;
   autoDrawSpeed: number;
   onAutoDrawSpeedChange: (speed: number) => void;
+  drawAnimationSpeed: DrawAnimationSpeed;
+  onDrawAnimationSpeedChange: (speed: DrawAnimationSpeed) => void;
   prizeDrawSound: string;
   onPrizeDrawSoundChange: (sound: string) => void;
   winSound: string;
@@ -29,6 +32,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   selectedYear,
   autoDrawSpeed,
   onAutoDrawSpeedChange,
+  drawAnimationSpeed,
+  onDrawAnimationSpeedChange,
   prizeDrawSound,
   onPrizeDrawSoundChange,
   winSound,
@@ -112,34 +117,68 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                  </div>
 
-                 {/* Section: Auto Draw */}
+                 {/* Section: Speed Settings */}
                  <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100">
                      <h3 className="text-gray-900 font-bold text-lg mb-4 flex items-center gap-2">
                          <ClockIcon size={18} className="text-blue-500" />
-                         Otomatik Çekiliş
+                         Çekiliş Hız Ayarları
                      </h3>
-                     <div>
-                        <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Çekiliş Hızı</label>
-                        <div className="grid grid-cols-3 gap-2">
-                            {[
-                                { val: 10000, label: 'Yavaş (10s)' },
-                                { val: 7000, label: 'Normal (7s)' },
-                                { val: 4000, label: 'Hızlı (4s)' }
-                            ].map((opt) => (
-                                <button
-                                    key={opt.val}
-                                    onClick={() => onAutoDrawSpeedChange(opt.val)}
-                                    className={`py-2 px-2 rounded-lg text-sm font-semibold border transition-all ${
-                                        autoDrawSpeed === opt.val 
-                                        ? 'bg-blue-500 border-blue-500 text-white shadow-md' 
-                                        : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-100'
-                                    }`}
-                                >
-                                    {opt.label}
-                                </button>
-                            ))}
+                     <div className="space-y-5">
+                        <div>
+                           <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">
+                               Numara Çekiliş Animasyon Hızı
+                           </label>
+                           <div className="grid grid-cols-3 gap-2">
+                               {[
+                                   { val: 'slow' as DrawAnimationSpeed, label: 'Yavaş (3.5s)' },
+                                   { val: 'normal' as DrawAnimationSpeed, label: 'Normal (2s)' },
+                                   { val: 'fast' as DrawAnimationSpeed, label: 'Hızlı (0.8s)' }
+                               ].map((opt) => (
+                                   <button
+                                       key={opt.val}
+                                       onClick={() => onDrawAnimationSpeedChange(opt.val)}
+                                       className={`py-2 px-2 rounded-lg text-sm font-semibold border transition-all ${
+                                           drawAnimationSpeed === opt.val 
+                                           ? 'bg-blue-500 border-blue-500 text-white shadow-md' 
+                                           : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-100'
+                                       }`}
+                                   >
+                                       {opt.label}
+                                   </button>
+                               ))}
+                           </div>
+                           <p className="text-xs text-gray-500 mt-2">
+                               Çekilen numaranın ekranda dönme süresini belirler (hem manuel hem otomatik çekilişte geçerlidir).
+                           </p>
                         </div>
-                        <p className="text-xs text-gray-500 mt-2">Sayıların otomatik çekilme sıklığını belirler.</p>
+
+                        <div className="pt-4 border-t border-gray-200">
+                           <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">
+                               Otomatik Çekiliş Bekleme Süresi
+                           </label>
+                           <div className="grid grid-cols-3 gap-2">
+                               {[
+                                   { val: 8000, label: 'Yavaş (8s)' },
+                                   { val: 5000, label: 'Normal (5s)' },
+                                   { val: 2000, label: 'Hızlı (2s)' }
+                               ].map((opt) => (
+                                   <button
+                                       key={opt.val}
+                                       onClick={() => onAutoDrawSpeedChange(opt.val)}
+                                       className={`py-2 px-2 rounded-lg text-sm font-semibold border transition-all ${
+                                           autoDrawSpeed === opt.val 
+                                           ? 'bg-blue-500 border-blue-500 text-white shadow-md' 
+                                           : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-100'
+                                       }`}
+                                   >
+                                       {opt.label}
+                                   </button>
+                               ))}
+                           </div>
+                           <p className="text-xs text-gray-500 mt-2">
+                               Oto. modu açıkken bir numara açıklandıktan sonra sonraki çekilişe kadar beklenecek süreyi belirler.
+                           </p>
+                        </div>
                      </div>
                  </div>
 

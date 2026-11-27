@@ -6,6 +6,8 @@ export type TombalaCard = {
 
 export type WinType = '1. ÇİNKO' | '2. ÇİNKO' | 'TOMBALA';
 
+export type DrawAnimationSpeed = 'slow' | 'normal' | 'fast';
+
 export type DrawNumberEntry = {
   order: number;
   number: number;
