@@ -1,7 +1,13 @@
 
 import { useState, useRef, useEffect, useCallback, ChangeEvent } from 'react';
 import { useSoundManager, DrawSoundName, WinSoundName } from './useSoundManager';
-import { WinType } from '../types';
+import {
+    WinType,
+    DrawNumberEntry,
+    PrizeCardEntry,
+    WinRecord,
+    WinCompletionPayload,
+} from '../types';
 
 const GAME_STATE_KEY = 'tombalaGameState';
 const SETTINGS_KEY = 'tombalaSettings';
@@ -19,8 +25,12 @@ const loadFromStorage = <T>(key: string, defaultValue: T): T => {
 
 // Default values for state
 const defaultGameState = {
-    drawnNumbers: [],
-    drawnPrizeCards: [],
+    drawnNumbers: [] as number[],
+    drawnPrizeCards: [] as number[],
+    drawHistory: [] as DrawNumberEntry[],
+    prizeHistory: [] as PrizeCardEntry[],
+    winRecords: [] as WinRecord[],
+    gameStartedAt: null as string | null,
     prizeSettingsConfirmed: false,
     totalCardsForPrize: 0,
     maxPrizeCount: 5,
@@ -43,12 +53,38 @@ const defaultSettings = {
 // --- Main Hook ---
 export const useTombalaGame = () => {
     // Load initial states from storage or use defaults
-    const initialGameState = loadFromStorage(GAME_STATE_KEY, defaultGameState);
-    const initialSettings = loadFromStorage(SETTINGS_KEY, defaultSettings);
+    const rawInitialGameState = loadFromStorage(GAME_STATE_KEY, defaultGameState);
+    const initialGameState = { ...defaultGameState, ...rawInitialGameState };
+    const rawInitialSettings = loadFromStorage(SETTINGS_KEY, defaultSettings);
+    const initialSettings = { ...defaultSettings, ...rawInitialSettings };
+
+    // Backfill history arrays if loaded from older saved state
+    const hydratedDrawHistory: DrawNumberEntry[] =
+        Array.isArray(initialGameState.drawHistory) && initialGameState.drawHistory.length === initialGameState.drawnNumbers.length
+            ? initialGameState.drawHistory
+            : initialGameState.drawnNumbers.map((num: number, idx: number) => ({
+                order: idx + 1,
+                number: num,
+                timestamp: initialGameState.gameStartedAt || new Date().toISOString(),
+            }));
+
+    const hydratedPrizeHistory: PrizeCardEntry[] =
+        Array.isArray(initialGameState.prizeHistory) && initialGameState.prizeHistory.length === initialGameState.drawnPrizeCards.length
+            ? initialGameState.prizeHistory
+            : initialGameState.drawnPrizeCards.map((cardNumber: number, idx: number) => ({
+                order: idx + 1,
+                cardNumber,
+                atDrawOrder: initialGameState.drawnNumbers.length,
+                timestamp: initialGameState.gameStartedAt || new Date().toISOString(),
+            }));
 
     // --- Game State (Persisted) ---
     const [drawnNumbers, setDrawnNumbers] = useState<number[]>(initialGameState.drawnNumbers);
     const [drawnPrizeCards, setDrawnPrizeCards] = useState<number[]>(initialGameState.drawnPrizeCards);
+    const [drawHistory, setDrawHistory] = useState<DrawNumberEntry[]>(hydratedDrawHistory);
+    const [prizeHistory, setPrizeHistory] = useState<PrizeCardEntry[]>(hydratedPrizeHistory);
+    const [winRecords, setWinRecords] = useState<WinRecord[]>(Array.isArray(initialGameState.winRecords) ? initialGameState.winRecords : []);
+    const [gameStartedAt, setGameStartedAt] = useState<string | null>(initialGameState.gameStartedAt ?? null);
     const [prizeSettingsConfirmed, setPrizeSettingsConfirmed] = useState<boolean>(initialGameState.prizeSettingsConfirmed);
     const [totalCardsForPrize, setTotalCardsForPrize] = useState<number>(initialGameState.totalCardsForPrize);
     const [maxPrizeCount, setMaxPrizeCount] = useState<number>(initialGameState.maxPrizeCount);
@@ -66,7 +102,11 @@ export const useTombalaGame = () => {
     const [winSound, setWinSound] = useState<WinSoundName>(initialSettings.winSound as WinSoundName);
 
     // --- Transient (Non-persisted) State ---
-    const [currentNumber, setCurrentNumber] = useState<number | null>(null);
+    const [currentNumber, setCurrentNumber] = useState<number | null>(
+        initialGameState.drawnNumbers.length > 0
+            ? initialGameState.drawnNumbers[initialGameState.drawnNumbers.length - 1]
+            : null
+    );
     const [isDrawing, setIsDrawing] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [currentPrizeCard, setCurrentPrizeCard] = useState<number | null>(null);
@@ -78,6 +118,7 @@ export const useTombalaGame = () => {
     const [showResetModal, setShowResetModal] = useState(false);
     const [showFirstDrawModal, setShowFirstDrawModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
+    const [showHistoryPanel, setShowHistoryPanel] = useState(false);
     const [confettiTrigger, setConfettiTrigger] = useState(0);
     const [activeWinType, setActiveWinType] = useState<WinType | null>(null);
 
@@ -90,6 +131,10 @@ export const useTombalaGame = () => {
         const gameState = {
             drawnNumbers,
             drawnPrizeCards,
+            drawHistory,
+            prizeHistory,
+            winRecords,
+            gameStartedAt,
             prizeSettingsConfirmed,
             totalCardsForPrize,
             maxPrizeCount,
@@ -101,6 +146,10 @@ export const useTombalaGame = () => {
     }, [
         drawnNumbers,
         drawnPrizeCards,
+        drawHistory,
+        prizeHistory,
+        winRecords,
+        gameStartedAt,
         prizeSettingsConfirmed,
         totalCardsForPrize,
         maxPrizeCount,
@@ -154,6 +203,10 @@ export const useTombalaGame = () => {
         // Reset game state to defaults
         setDrawnNumbers(defaultGameState.drawnNumbers);
         setDrawnPrizeCards(defaultGameState.drawnPrizeCards);
+        setDrawHistory(defaultGameState.drawHistory);
+        setPrizeHistory(defaultGameState.prizeHistory);
+        setWinRecords(defaultGameState.winRecords);
+        setGameStartedAt(defaultGameState.gameStartedAt);
         setPrizeSettingsConfirmed(defaultGameState.prizeSettingsConfirmed);
         setTotalCardsForPrize(defaultGameState.totalCardsForPrize);
         setMaxPrizeCount(defaultGameState.maxPrizeCount);
@@ -194,9 +247,19 @@ export const useTombalaGame = () => {
                 clearInterval(animationInterval);
 
                 const finalNumber = remainingNumbers[Math.floor(Math.random() * remainingNumbers.length)];
+                const nowIso = new Date().toISOString();
                 setCurrentNumber(finalNumber);
                 
+                setGameStartedAt(prev => prev ?? nowIso);
                 setDrawnNumbers(prev => [...prev, finalNumber]);
+                setDrawHistory(prev => [
+                    ...prev,
+                    {
+                        order: prev.length + 1,
+                        number: finalNumber,
+                        timestamp: nowIso,
+                    },
+                ]);
                 
                 playSound(numberDrawSound);
 
@@ -280,6 +343,56 @@ export const useTombalaGame = () => {
         };
     }, [isAutoDrawEnabled, isDrawing, drawnNumbers.length, showPrizeModal, showFirstDrawModal, showResetModal, showSettingsModal, activeWinType, autoDrawSpeed]);
 
+    // Spacebar shortcut to draw a number when no modal/overlay is blocking
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.code !== 'Space' || e.repeat) return;
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+            const target = e.target as HTMLElement | null;
+            if (
+                target &&
+                (target.tagName === 'INPUT' ||
+                    target.tagName === 'TEXTAREA' ||
+                    target.tagName === 'SELECT' ||
+                    target.tagName === 'BUTTON' ||
+                    target.tagName === 'A' ||
+                    target.isContentEditable)
+            ) {
+                return;
+            }
+
+            const isBlocked =
+                showCardGenerator ||
+                showPrizeModal ||
+                showFirstDrawModal ||
+                showResetModal ||
+                showSettingsModal ||
+                !!activeWinType ||
+                isDrawing ||
+                isAutoDrawEnabled ||
+                drawnNumbers.length >= 90;
+
+            if (isBlocked) return;
+
+            e.preventDefault();
+            drawNumberRef.current();
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [
+        showCardGenerator,
+        showPrizeModal,
+        showFirstDrawModal,
+        showResetModal,
+        showSettingsModal,
+        activeWinType,
+        isDrawing,
+        isAutoDrawEnabled,
+        drawnNumbers.length,
+    ]);
+
 
     const confirmPrizeSettings = (enablePrizes: boolean) => {
         setPrizeSettingsConfirmed(true);
@@ -316,8 +429,18 @@ export const useTombalaGame = () => {
             if (counter >= 30) {
                 clearInterval(animationInterval);
                 const finalCard = availableCards[Math.floor(Math.random() * availableCards.length)];
+                const nowIso = new Date().toISOString();
                 setCurrentPrizeCard(finalCard);
                 setDrawnPrizeCards(prev => [...prev, finalCard]);
+                setPrizeHistory(prev => [
+                    ...prev,
+                    {
+                        order: prev.length + 1,
+                        cardNumber: finalCard,
+                        atDrawOrder: drawnNumbers.length,
+                        timestamp: nowIso,
+                    },
+                ]);
                 playSound(prizeDrawSound);
                 setTimeout(() => setIsDrawingPrize(false), 1000);
             }
@@ -333,6 +456,7 @@ export const useTombalaGame = () => {
     };
 
     const toggleAutoDraw = () => setIsAutoDrawEnabled(prev => !prev);
+    const toggleHistoryPanel = () => setShowHistoryPanel(prev => !prev);
     
     const claimFirstCinko = () => {
         if (!firstCinkoClaimed) {
@@ -356,7 +480,23 @@ export const useTombalaGame = () => {
         setActiveWinType(null);
     }
     
-    const completeWinProcess = () => {
+    const completeWinProcess = (details?: WinCompletionPayload) => {
+        if (!activeWinType) return;
+        const nowIso = new Date().toISOString();
+
+        setWinRecords(prev => [
+            ...prev,
+            {
+                id: `${activeWinType}-${Date.now()}`,
+                type: activeWinType,
+                winnerName: details?.winnerName?.trim() || undefined,
+                cardNumber: details?.cardNumber?.trim() || undefined,
+                participants: details?.participants,
+                atDrawOrder: drawnNumbers.length,
+                timestamp: nowIso,
+            },
+        ]);
+
         if (activeWinType === '1. ÇİNKO') {
             setFirstCinkoClaimed(true);
             setConfettiTrigger(c => c + 1);
@@ -368,12 +508,40 @@ export const useTombalaGame = () => {
             setConfettiTrigger(c => c + 1);
         }
         setActiveWinType(null);
-    }
+    };
+
+    const updateWinRecord = (id: string, updates: { winnerName?: string; cardNumber?: string }) => {
+        setWinRecords(prev =>
+            prev.map(rec =>
+                rec.id === id
+                    ? {
+                        ...rec,
+                        winnerName: updates.winnerName !== undefined ? updates.winnerName.trim() || undefined : rec.winnerName,
+                        cardNumber: updates.cardNumber !== undefined ? updates.cardNumber.trim() || undefined : rec.cardNumber,
+                    }
+                    : rec
+            )
+        );
+    };
+
+    const updatePrizeRecord = (order: number, recipientName: string) => {
+        setPrizeHistory(prev =>
+            prev.map(entry =>
+                entry.order === order
+                    ? { ...entry, recipientName: recipientName.trim() || undefined }
+                    : entry
+            )
+        );
+    };
 
 
     return {
         state: {
             drawnNumbers,
+            drawHistory,
+            prizeHistory,
+            winRecords,
+            gameStartedAt,
             currentNumber,
             isDrawing,
             isAnimating,
@@ -400,6 +568,7 @@ export const useTombalaGame = () => {
             prizeDrawSound,
             winSound,
             showSettingsModal,
+            showHistoryPanel,
             activeWinType,
         },
         actions: {
@@ -428,10 +597,14 @@ export const useTombalaGame = () => {
             claimTombala,
             closeWinModal,
             completeWinProcess,
+            updateWinRecord,
+            updatePrizeRecord,
             setNumberDrawSound: (sound) => setNumberDrawSound(sound as DrawSoundName),
             setPrizeDrawSound: (sound) => setPrizeDrawSound(sound as DrawSoundName),
             setWinSound: (sound) => setWinSound(sound as WinSoundName),
             setShowSettingsModal,
+            setShowHistoryPanel,
+            toggleHistoryPanel,
             playSound,
             playSpinSound
         },

@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { CheckIcon } from './icons';
+import { CheckIcon, HistoryIcon } from './icons';
 import SoundControl from './SoundControl';
 import { DrawSoundName } from '../hooks/useSoundManager';
 
@@ -23,6 +23,7 @@ type CurrentNumberDisplayProps = {
   onClaimSecondCinko: () => void;
   onClaimTombala: () => void;
   onOpenManualPrizeModal: () => void;
+  onOpenHistory: () => void;
   totalCardsForPrize: number;
 };
 
@@ -43,6 +44,7 @@ const CurrentNumberDisplay: React.FC<CurrentNumberDisplayProps> = ({
   onClaimFirstCinko,
   onClaimSecondCinko,
   onClaimTombala,
+  onOpenHistory,
 }) => {
   return (
     <div className="w-full md:w-96 flex flex-col gap-3">
@@ -73,6 +75,7 @@ const CurrentNumberDisplay: React.FC<CurrentNumberDisplayProps> = ({
         <button
           onClick={onDraw}
           disabled={isDrawing || drawnNumbers.length >= 90 || isAutoDrawEnabled}
+          title="Numara Çek (Kısayol: Boşluk / Space)"
           className={`flex-grow py-5 sm:py-6 rounded-xl font-bold text-xl transition-all duration-300 shadow-xl text-white ${
             isDrawing || drawnNumbers.length >= 90 || isAutoDrawEnabled
               ? 'bg-gray-500 cursor-not-allowed'
@@ -146,7 +149,17 @@ const CurrentNumberDisplay: React.FC<CurrentNumberDisplayProps> = ({
       </div>
       
       <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/20">
-        <div className="text-white/90 font-semibold text-sm mb-2">Son Çekilenler:</div>
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-white/90 font-semibold text-sm">Son Çekilenler:</div>
+          <button
+            onClick={onOpenHistory}
+            className="text-xs font-semibold text-yellow-300 hover:text-yellow-200 bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1"
+            title="Tüm çekilen numaraları ve oyun kaydını görüntüle"
+          >
+            <HistoryIcon size={13} />
+            <span>Tümünü Gör</span>
+          </button>
+        </div>
         <div className="grid grid-cols-5 gap-2">
           {drawnNumbers.length > 0 ? (
              [...drawnNumbers].slice(-5).reverse().map((num, idx) => (

@@ -1,10 +1,12 @@
 import React from 'react';
-import { SettingsIcon, RotateCcwIcon } from './icons';
+import { SettingsIcon, RotateCcwIcon, HistoryIcon } from './icons';
 
 type HeaderProps = {
   customLogo: string | null;
   selectedYear: number;
   drawnNumbersCount: number;
+  showHistoryPanel: boolean;
+  onToggleHistory: () => void;
   onReset: () => void;
   onShowSettings: () => void;
 };
@@ -13,6 +15,8 @@ const Header: React.FC<HeaderProps> = ({
   customLogo,
   selectedYear,
   drawnNumbersCount,
+  showHistoryPanel,
+  onToggleHistory,
   onReset,
   onShowSettings,
 }) => {
@@ -25,8 +29,8 @@ const Header: React.FC<HeaderProps> = ({
           </div>
         ) : (
           <div className="bg-white rounded-lg px-4 py-2 shadow-lg">
-            <div className="text-xl font-bold text-red-600 uppercase tracking-wider">TOMBALA</div>
-            <div className="text-[10px] text-gray-500 uppercase font-medium">Yılbaşı Özel</div>
+            <div className="text-xl font-bold text-red-600">RICOH</div>
+            <div className="text-xs text-gray-600 italic">imagine. change.</div>
           </div>
         )}
         <div>
@@ -36,6 +40,28 @@ const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex gap-2 items-center">
+        <button
+          onClick={onToggleHistory}
+          className={`px-4 py-3 rounded-lg transition-all flex items-center gap-2 ${
+            showHistoryPanel
+              ? 'bg-yellow-400 text-black font-bold shadow-lg'
+              : 'bg-white/20 hover:bg-white/30 text-white'
+          }`}
+          aria-expanded={showHistoryPanel}
+          title="Çekiliş Geçmişi ve Kayıt Panelini Aç/Kapat"
+        >
+          <HistoryIcon size={20} />
+          <span className="hidden sm:inline">Geçmiş</span>
+          {drawnNumbersCount > 0 && (
+            <span
+              className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded-md ${
+                showHistoryPanel ? 'bg-black/15 text-black' : 'bg-white/20 text-white'
+              }`}
+            >
+              {drawnNumbersCount}
+            </span>
+          )}
+        </button>
         <button
           onClick={onShowSettings}
           className="bg-white/20 hover:bg-white/30 text-white px-4 py-3 rounded-lg transition-all flex items-center gap-2"

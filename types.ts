@@ -5,3 +5,33 @@ export type TombalaCard = {
 };
 
 export type WinType = '1. ÇİNKO' | '2. ÇİNKO' | 'TOMBALA';
+
+export type DrawNumberEntry = {
+  order: number;
+  number: number;
+  timestamp: string;
+};
+
+export type PrizeCardEntry = {
+  order: number;
+  cardNumber: number;
+  atDrawOrder: number;
+  timestamp: string;
+  recipientName?: string;
+};
+
+export type WinRecord = {
+  id: string;
+  type: WinType;
+  winnerName?: string;
+  cardNumber?: string;
+  participants?: string[];
+  atDrawOrder: number;
+  timestamp: string;
+};
+
+export type WinCompletionPayload = {
+  winnerName?: string;
+  cardNumber?: string;
+  participants?: string[];
+};

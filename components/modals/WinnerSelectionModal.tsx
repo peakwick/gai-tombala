@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { WinType } from '../../types';
+import { WinType, WinCompletionPayload } from '../../types';
 import Confetti from '../Confetti';
 import { SparklesIcon, GiftIcon } from '../icons';
 
@@ -8,7 +8,7 @@ type WinnerSelectionModalProps = {
   isOpen: boolean;
   type: WinType | null;
   onClose: () => void;
-  onComplete: () => void;
+  onComplete: (details?: WinCompletionPayload) => void;
   playSound: (soundName: string) => void;
   playSpinSound: (soundName: string, duration: number) => void;
   winSound: string;
@@ -32,7 +32,10 @@ const WinnerSelectionModal: React.FC<WinnerSelectionModalProps> = ({
   const [step, setStep] = useState<Step>('count');
   const [winnerCount, setWinnerCount] = useState<number | null>(null);
   const [names, setNames] = useState<string[]>([]);
+  const [submittedParticipants, setSubmittedParticipants] = useState<string[] | undefined>(undefined);
   const [selectedWinner, setSelectedWinner] = useState<string | null>(null);
+  const [singleWinnerName, setSingleWinnerName] = useState<string>('');
+  const [winningCardNumber, setWinningCardNumber] = useState<string>('');
   const [animationNames, setAnimationNames] = useState<string[]>([]);
   
   const reelRef = useRef<HTMLDivElement>(null);
@@ -43,7 +46,10 @@ const WinnerSelectionModal: React.FC<WinnerSelectionModalProps> = ({
       setStep('count');
       setWinnerCount(null);
       setNames([]);
+      setSubmittedParticipants(undefined);
       setSelectedWinner(null);
+      setSingleWinnerName('');
+      setWinningCardNumber('');
       setAnimationNames([]);
     }
   }, [isOpen]);
@@ -82,7 +88,9 @@ const WinnerSelectionModal: React.FC<WinnerSelectionModalProps> = ({
   const handleCountSelect = (count: number) => {
     if (count === 1) {
         // Direct win for 1 person (skip name entry)
+        setWinnerCount(1);
         setSelectedWinner(null);
+        setSubmittedParticipants(undefined);
         setStep('result');
         playSound(winSound);
     } else {
@@ -100,6 +108,7 @@ const WinnerSelectionModal: React.FC<WinnerSelectionModalProps> = ({
 
   const handleNameSubmit = () => {
     const finalNames = names.map((name, i) => name.trim() || `${i + 1}. Aday`);
+    setSubmittedParticipants(finalNames);
     performDraw(finalNames);
   };
 
@@ -137,6 +146,14 @@ const WinnerSelectionModal: React.FC<WinnerSelectionModalProps> = ({
 
   const handleOpenPrize = () => {
       onOpenManualPrizeModal();
+  };
+
+  const handleCompleteClick = () => {
+      onComplete({
+          winnerName: selectedWinner || singleWinnerName.trim() || undefined,
+          cardNumber: winningCardNumber.trim() || undefined,
+          participants: submittedParticipants,
+      });
   };
 
   if (!isOpen || !type) return null;
@@ -271,15 +288,40 @@ const WinnerSelectionModal: React.FC<WinnerSelectionModalProps> = ({
                         <div className="text-2xl text-yellow-300 font-bold mb-2 tracking-widest uppercase">
                             KAZANAN
                         </div>
-                        <div className="text-4xl sm:text-5xl font-black text-white mb-8 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)] leading-tight break-words">
+                        <div className="text-4xl sm:text-5xl font-black text-white mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)] leading-tight break-words">
                             {selectedWinner}
                         </div>
                     </>
                 ) : (
-                    <div className="text-4xl sm:text-6xl font-black text-white mb-8 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">
+                    <div className="text-4xl sm:text-6xl font-black text-white mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">
                         TEBRİKLER!
                     </div>
                 )}
+
+                {/* Optional Log Details for Organizers */}
+                <div className="bg-black/25 border border-white/15 rounded-2xl p-3.5 mb-6 text-left">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-white/60 mb-2">
+                        Çekiliş Kaydı Notu (Opsiyonel)
+                    </div>
+                    <div className={`grid gap-2 ${selectedWinner ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+                        {!selectedWinner && (
+                            <input
+                                type="text"
+                                value={singleWinnerName}
+                                onChange={(e) => setSingleWinnerName(e.target.value)}
+                                placeholder="Kazanan Adı / Soyadı"
+                                className="w-full bg-white/15 border border-white/25 rounded-xl px-3 py-2 text-sm text-white placeholder-white/50 focus:outline-none focus:border-yellow-400"
+                            />
+                        )}
+                        <input
+                            type="text"
+                            value={winningCardNumber}
+                            onChange={(e) => setWinningCardNumber(e.target.value)}
+                            placeholder="Kazanan Kart No (örn. 14)"
+                            className="w-full bg-white/15 border border-white/25 rounded-xl px-3 py-2 text-sm text-white placeholder-white/50 focus:outline-none focus:border-yellow-400"
+                        />
+                    </div>
+                </div>
                 
                 <div className="flex flex-col gap-3">
                     {type === 'TOMBALA' && totalCardsForPrize > 0 && (
@@ -292,7 +334,7 @@ const WinnerSelectionModal: React.FC<WinnerSelectionModalProps> = ({
                         </button>
                     )}
                     <button
-                        onClick={onComplete}
+                        onClick={handleCompleteClick}
                         className="bg-white text-indigo-900 hover:bg-gray-100 px-8 py-3 rounded-xl font-bold text-lg transition-all shadow-xl hover:scale-[1.02]"
                     >
                         {type === 'TOMBALA' ? 'Tamamla' : 'Devam Et'}
